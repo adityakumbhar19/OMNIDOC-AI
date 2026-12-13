@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     query_expansion_mode: str = "deterministic"
     query_expansion_count: int = 4
-
+    min_relevance_score: float = 0.45    
     # Optional services
     redis_url: str = ""
     cache_enabled: bool = True

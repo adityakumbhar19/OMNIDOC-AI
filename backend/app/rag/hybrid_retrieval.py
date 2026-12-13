@@ -2,19 +2,20 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from threading import RLock
 from typing import Any
 from uuid import UUID
 
-# from sentence_transformers import CrossEncoder
-
 from app.core.config import settings
 from app.rag.embeddings import OpenAIEmbeddingService
 from app.rag.ingestion import keyword_index
+from app.rag.query_expansion import expand_query
 from app.rag.vector_store import (
     get_all_chunks,
     search_similar_chunks,
 )
+from app.rag.prompt_builder import is_relevant
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +38,7 @@ def get_reranker():
         if _reranker is None:
             from sentence_transformers import CrossEncoder
 
-            logger.info(
-                "Loading CrossEncoder: %s",
-                settings.rerank_model,
-            )
+            logger.info("Loading CrossEncoder: %s", settings.rerank_model)
 
             _reranker = CrossEncoder(
                 settings.rerank_model,
@@ -51,7 +49,7 @@ def get_reranker():
 
 
 def ensure_keyword_index(user_id: UUID) -> None:
-    """Rebuild a user's BM25 index when it is not available."""
+    """Build a user's BM25 index if it is not available."""
 
     user_key = str(user_id)
 
@@ -95,7 +93,7 @@ def reciprocal_rank_fusion(
     result_lists: list[list[dict[str, Any]]],
     k: int = RRF_K,
 ) -> list[dict[str, Any]]:
-    """Combine ranked result lists using Reciprocal Rank Fusion."""
+    """Combine multiple ranked result lists using RRF."""
 
     fused: dict[str, dict[str, Any]] = {}
 
@@ -135,7 +133,7 @@ def rerank_results(
     hits: list[dict[str, Any]],
     top_k: int,
 ) -> list[dict[str, Any]]:
-    """Rerank retrieved candidates using CrossEncoder."""
+    """Rerank candidates using CrossEncoder."""
 
     if not hits:
         return []
@@ -145,11 +143,7 @@ def rerank_results(
     if reranker is None:
         return hits[:top_k]
 
-    pairs = [
-        (query, hit["text"])
-        for hit in hits
-    ]
-
+    pairs = [(query, hit["text"]) for hit in hits]
     scores = reranker.predict(pairs)
 
     for hit, score in zip(hits, scores):
@@ -163,58 +157,25 @@ def rerank_results(
 
 
 class HybridRetriever:
-    """Combine vector retrieval, BM25, RRF and CrossEncoder."""
+    """Multi-query hybrid retrieval using vector search, BM25 and RRF."""
 
     def __init__(self) -> None:
         self.embedding_service = OpenAIEmbeddingService()
 
-    def search(
+    def _retrieve_single_query(
         self,
         query: str,
         user_id: UUID,
-        top_k: int | None = None,
-        sources: set[str] | None = None,
-        filters: dict[str, Any] | None = None,
-        methods: set[str] | None = None,
-    ) -> list[dict[str, Any]]:
+        candidate_k: int,
+        sources: set[str] | None,
+        filters: dict[str, Any] | None,
+        methods: set[str],
+    ) -> list[list[dict[str, Any]]]:
+        """Retrieve vector and/or BM25 results for one query."""
 
-        if not query or not query.strip():
-            raise ValueError("Search query cannot be empty.")
+        result_lists = []
 
-        if not user_id:
-            raise ValueError("user_id is required.")
-
-        final_k = top_k or settings.top_k
-        candidate_k = max(
-            settings.retrieve_candidates,
-            final_k,
-        )
-
-        selected_methods = methods or {
-            "BM25",
-            "RRF",
-            "CrossEncoder",
-        }
-
-        unknown_methods = selected_methods - {
-            "BM25",
-            "Vector",
-            "RRF",
-            "CrossEncoder",
-        }
-
-        if unknown_methods:
-            raise ValueError(
-                f"Unsupported retrieval methods: {unknown_methods}"
-            )
-
-        # Always ensure the user's BM25 index exists.
-        ensure_keyword_index(user_id)
-
-        # Generate query embedding only when vector retrieval is needed.
-        vector_results = []
-
-        if "Vector" in selected_methods or "RRF" in selected_methods:
+        if "Vector" in methods or "RRF" in methods:
             query_embedding = self.embedding_service.embed_query(query)
 
             vector_results = search_similar_chunks(
@@ -225,10 +186,9 @@ class HybridRetriever:
                 sources=sources,
             )
 
-        # BM25 retrieval.
-        bm25_results = []
+            result_lists.append(vector_results)
 
-        if "BM25" in selected_methods or "RRF" in selected_methods:
+        if "BM25" in methods or "RRF" in methods:
             bm25_results = keyword_index.search(
                 user_id=str(user_id),
                 query=query,
@@ -240,19 +200,116 @@ class HybridRetriever:
             for hit in bm25_results:
                 hit["retrieval_sources"] = ["BM25"]
 
-        # Select or combine retrieval results.
-        if "RRF" in selected_methods:
-            candidates = reciprocal_rank_fusion(
-                [vector_results, bm25_results],
+            result_lists.append(bm25_results)
+
+        return result_lists
+    def is_relevant(
+        self,
+        hits: list[dict[str, Any]],
+    ) -> bool:
+        """Check whether retrieved chunks contain relevant evidence."""
+
+        return is_relevant(
+            hits=hits,
+            min_relevance_score=settings.min_relevance_score,
+        )
+
+    def search(
+        self,
+        query: str,
+        user_id: UUID,
+        top_k: int | None = None,
+        sources: set[str] | None = None,
+        filters: dict[str, Any] | None = None,
+        methods: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Expand a question and retrieve relevant user-scoped chunks."""
+
+        if not query or not query.strip():
+            raise ValueError("Search query cannot be empty.")
+
+        if not user_id:
+            raise ValueError("user_id is required.")
+
+        final_k = top_k or settings.top_k
+        candidate_k = max(settings.retrieve_candidates, final_k)
+
+        selected_methods = methods or {
+            "BM25",
+            "RRF",
+            "CrossEncoder",
+        }
+
+        allowed_methods = {
+            "BM25",
+            "Vector",
+            "RRF",
+            "CrossEncoder",
+        }
+
+        unknown_methods = selected_methods - allowed_methods
+
+        if unknown_methods:
+            raise ValueError(
+                f"Unsupported retrieval methods: {unknown_methods}"
             )
 
-        elif "BM25" in selected_methods:
-            candidates = bm25_results
+        ensure_keyword_index(user_id)
+
+        # Generate original and alternative search queries.
+        queries = [query.strip()]
+
+        if settings.query_expansion_mode.lower() != "disabled":
+            expanded_queries = expand_query(
+                question=query,
+                count=settings.query_expansion_count,
+            )
+
+            queries = list(dict.fromkeys(
+                item.strip()
+                for item in expanded_queries
+                if item and item.strip()
+            ))
+
+        logger.info(
+            "Executing hybrid retrieval with %d queries for user %s",
+            len(queries),
+            user_id,
+        )
+
+        # Run retrieval for each query concurrently.
+        all_result_lists = []
+
+        with ThreadPoolExecutor(
+            max_workers=min(4, len(queries))
+        ) as executor:
+            futures = [
+                executor.submit(
+                    self._retrieve_single_query,
+                    search_query,
+                    user_id,
+                    candidate_k,
+                    sources,
+                    filters,
+                    selected_methods,
+                )
+                for search_query in queries
+            ]
+
+            for future in futures:
+                all_result_lists.extend(future.result())
+
+        # Merge results from all queries and retrieval methods.
+        if "RRF" in selected_methods or len(queries) > 1:
+            candidates = reciprocal_rank_fusion(all_result_lists)
+
+        elif all_result_lists:
+            candidates = all_result_lists[0]
 
         else:
-            candidates = vector_results
+            candidates = []
 
-        # Apply CrossEncoder reranking.
+        # Apply CrossEncoder reranking if requested.
         if (
             "CrossEncoder" in selected_methods
             and settings.rerank_enabled
