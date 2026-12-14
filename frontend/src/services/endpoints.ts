@@ -1,12 +1,13 @@
-// Fill these in when FastAPI exists. Paths are relative to VITE_API_BASE_URL; ":id" is replaced.
+// Verified against backend/app/api/v1/*.py. Paths are relative to VITE_API_BASE_URL.
 export const ENDPOINTS = {
-  register: "",       // POST {full_name,email,password}
-  login: "",          // POST {email,password,remember} -> {access_token,user}; sets refresh cookie
-  refresh: "",        // POST (cookie) -> {access_token,user}
-  logout: "",         // POST
-  documents: "",      // GET -> Doc[] ; POST multipart "files"
-  document: "",       // DELETE, with :id
-  conversations: "",  // GET -> Conversation[] ; POST {title} -> Conversation
-  conversation: "",   // PATCH {pinned} ; DELETE, with :id
-  messages: "",       // GET -> Message[] ; POST {content,document_ids,methods} -> SSE, with :id
-};
+  register: "/auth/register",           // POST JSON {name,email,password} -> User
+  login: "/auth/login",                 // POST form {username,password} -> {access_token,token_type}
+  me: "/auth/me",                       // GET -> User
+  documents: "/documents",              // GET -> {documents,total}
+  upload: "/documents/upload",          // POST multipart, one PDF in field "file"
+  document: "/documents/:id",           // DELETE -> 204
+  ingest: "/documents/:id/ingest",      // POST -> 202 {status:"processing"}
+  conversations: "/chat/conversations", // GET -> Conversation[]
+  conversation: "/chat/conversations/:id", // GET -> {conversation,messages}; DELETE -> 204
+  stream: "/chat/stream",               // POST {question,conversation_id?,top_k?} -> SSE
+} as const;

@@ -1,7 +1,8 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { json, url, setToken } from "../services/apiClient";
+import { auth } from "../services/api";
+import { setToken } from "../services/apiClient";
 import type { User } from "../services/types";
 export default function AuthPage({ register, onLogin }: { register: boolean; onLogin: (u: User) => void }) {
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -13,13 +14,13 @@ export default function AuthPage({ register, onLogin }: { register: boolean; onL
     setBusy(true); setError("");
     try {
       if (register) {
-        await json(url("register"), "POST", { full_name: f.full_name, email: f.email, password: f.password });
+        await auth.register(f.name.trim(), f.email, f.password);
         toast.success("Account created. Sign in to continue.");
         navigate("/login");
       } else {
-        const d = await json<{ access_token: string; user: User }>(url("login"), "POST",
-          { email: f.email, password: f.password, remember: !!f.remember });
-        setToken(d.access_token); onLogin(d.user);
+        const { access_token } = await auth.login(f.email, f.password);
+        setToken(access_token, !!f.remember);
+        try { onLogin(await auth.me()); } catch (err) { setToken(""); throw err; }
       }
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
@@ -27,10 +28,10 @@ export default function AuthPage({ register, onLogin }: { register: boolean; onL
     <label className="block text-sm">{label}<input className="field mt-1" name={name} type={type} minLength={min} required /></label>);
   const pw = show ? "text" : "password";
   return (
-    <main className="grid min-h-dvh place-items-center bg-slate-50 p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-xl border border-slate-200 bg-white p-6">
-        <h1 className="text-2xl font-semibold">{register ? "Create your account" : "Sign in to DocInsight RAG"}</h1>
-        {register && input("full_name", "Full name", "text")}
+    <main className="grid min-h-dvh place-items-center bg-canvas p-4">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 animate-rise rounded-2xl border border-line bg-white p-6 shadow-sm">
+        <h1 className="text-2xl font-semibold">{register ? "Create your account" : "Sign in to OmniDoc AI"}</h1>
+        {register && input("name", "Full name", "text", 2)}
         {input("email", "Email", "email")}
         {input("password", "Password", pw, register ? 8 : undefined)}
         {register && input("confirm", "Confirm password", pw)}

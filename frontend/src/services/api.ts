@@ -1,33 +1,42 @@
-import { json, url, request, getToken } from "./apiClient";
-import type { Conversation, Doc, Message, Source } from "./types";
+import { json, url, request, getToken, failure } from "./apiClient";
+import type { ChatRequest, Conversation, ConversationDetail, Doc, Source, User } from "./types";
+export const auth = {
+  register: (name: string, email: string, password: string) => json<User>(url("register"), "POST", { name, email, password }),
+  login: (email: string, password: string) => request(url("login"), { method: "POST", body: new URLSearchParams({ username: email, password }) })
+    .then((r) => r.json() as Promise<{ access_token: string }>),
+  me: () => json<User>(url("me")),
+};
 export const documents = {
-  list: () => json<Doc[]>(url("documents")),
-  remove: (id: string) => json(url("document", id), "DELETE"),
-  upload: (files: File[], onProgress: (n: number) => void) =>
-    new Promise<void>((resolve, reject) => {
+  list: () => json<{ documents: Doc[] }>(url("documents")).then((d) => d.documents),
+  remove: (id: string) => json<void>(url("document", id), "DELETE"),
+  ingest: (id: string) => json<void>(url("ingest", id), "POST"),
+  upload: (file: File, onProgress: (n: number) => void) =>
+    new Promise<Doc>((resolve, reject) => {
       const x = new XMLHttpRequest(), form = new FormData();
-      files.forEach((f) => form.append("files", f));
-      x.open("POST", url("documents"));
-      x.withCredentials = true;
+      form.append("file", file); // no manual Content-Type: the browser sets the boundary
+      x.open("POST", url("upload"));
       x.setRequestHeader("Authorization", `Bearer ${getToken()}`);
-      x.upload.onprogress = (e) => onProgress(Math.round((e.loaded / e.total) * 100));
-      x.onload = () => (x.status < 300 ? resolve() : reject(new Error("Upload failed. Try again.")));
+      x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+      x.onload = () => {
+        let body: any = null; try { body = JSON.parse(x.responseText); } catch { /* not JSON */ }
+        if (x.status === 401) window.dispatchEvent(new Event("signed-out"));
+        x.status < 300 ? resolve(body) : reject(new Error(failure(x.status, body)));
+      };
       x.onerror = () => reject(new Error("Network error during upload."));
       x.send(form);
     }),
 };
 export const conversations = {
   list: () => json<Conversation[]>(url("conversations")),
-  create: (title: string) => json<Conversation>(url("conversations"), "POST", { title }),
-  pin: (id: string, pinned: boolean) => json(url("conversation", id), "PATCH", { pinned }),
-  remove: (id: string) => json(url("conversation", id), "DELETE"),
-  messages: (id: string) => json<Message[]>(url("messages", id)),
+  get: (id: string) => json<ConversationDetail>(url("conversation", id)),
+  remove: (id: string) => json<void>(url("conversation", id), "DELETE"),
 };
-// SSE events: token {text}, sources [Source], error {message}, done {}
-export async function streamAnswer(id: string, body: object, signal: AbortSignal,
-  onToken: (t: string) => void, onSources: (s: Source[]) => void) {
-  const r = await request(url("messages", id), { method: "POST", body: JSON.stringify(body), signal });
-  const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+type Handlers = { meta: (m: { conversation_id: string; sources: Source[] }) => void; token: (t: string) => void };
+// SSE events from /chat/stream: meta {conversation_id,sources}, token {content}, done {...}, error {detail}
+export async function streamAnswer(body: ChatRequest, signal: AbortSignal, h: Handlers) {
+  const r = await request(url("stream"), { method: "POST", body: JSON.stringify(body), signal, headers: { Accept: "text/event-stream" } });
+  if (!r.body) throw new Error("The server sent no stream.");
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
     const { value, done } = await reader.read();
@@ -36,14 +45,13 @@ export async function streamAnswer(id: string, body: object, signal: AbortSignal
     const blocks = buffer.split("\n\n");
     buffer = blocks.pop()!;
     for (const block of blocks) {
-      const event = block.match(/^event: *(.*)$/m)?.[1];
-      const raw = block.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join("\n");
-      if (event === "done") return;
-      if (!raw) continue;
-      const data = JSON.parse(raw);
-      if (event === "token") onToken(data.text);
-      if (event === "sources") onSources(data);
-      if (event === "error") throw new Error(data.message);
+      const event = block.match(/^event: ?(.*)$/m)?.[1];
+      const raw = block.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.replace(/^data: ?/, "")).join("\n");
+      const data = raw ? JSON.parse(raw) : {};
+      if (event === "meta") h.meta(data);
+      else if (event === "token") h.token(data.content);
+      else if (event === "error") throw new Error(data.detail ?? "Answer generation failed.");
+      else if (event === "done") { await reader.cancel(); return data; }
     }
   }
 }
