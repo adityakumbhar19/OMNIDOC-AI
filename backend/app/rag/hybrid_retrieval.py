@@ -234,11 +234,20 @@ class HybridRetriever:
         final_k = top_k or settings.top_k
         candidate_k = max(settings.retrieve_candidates, final_k)
 
-        selected_methods = methods or {
+        selected_methods = set(methods) if methods else {
             "BM25",
             "RRF",
             "CrossEncoder",
         }
+
+        # CrossEncoder reranks retrieved candidates; it cannot retrieve
+        # candidates by itself. Use hybrid retrieval when no retriever is selected.
+        retrieval_methods = {"BM25", "Vector", "RRF"}
+
+        if "CrossEncoder" in selected_methods and not (
+            selected_methods & retrieval_methods
+        ):
+            selected_methods.add("RRF")
 
         allowed_methods = {
             "BM25",
@@ -253,7 +262,12 @@ class HybridRetriever:
             raise ValueError(
                 f"Unsupported retrieval methods: {unknown_methods}"
             )
+        retrieval_methods = {"BM25", "Vector", "RRF"}
 
+        if "CrossEncoder" in selected_methods and not (
+            selected_methods & retrieval_methods
+        ):
+            selected_methods.add("RRF")
         ensure_keyword_index(user_id)
 
         # Generate original and alternative search queries.

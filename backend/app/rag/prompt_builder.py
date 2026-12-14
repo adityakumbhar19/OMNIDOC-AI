@@ -58,21 +58,46 @@ def _build_context(hits: list[dict[str, Any]]) -> str:
     return "\n\n".join(context_parts)
 
 
-def is_relevant(hits, min_relevance_score: float = 0.45) -> bool:
+# def is_relevant(hits, min_relevance_score: float = 0.45) -> bool:
+#     for hit in hits:
+#         # Semantic similarity is the preferred relevance signal.
+#         score = hit.get("relevance_score")
+
+#         if score is None:
+#             score = hit.get("semantic_score")
+
+#         if score is not None and score >= min_relevance_score:
+#             return True
+
+#         # A positive BM25 match is a retrieval signal, but its raw
+#         # score is not comparable to the 0.45 semantic threshold.
+
+#     return False
+
+def is_relevant(
+    hits: list[dict[str, Any]],
+    min_relevance_score: float = 0.45,
+) -> bool:
     for hit in hits:
-        # Semantic similarity is the preferred relevance signal.
         score = hit.get("relevance_score")
 
         if score is None:
             score = hit.get("semantic_score")
 
+        # Semantic similarity uses the configured threshold.
         if score is not None and score >= min_relevance_score:
             return True
 
-        # A positive BM25 match is a retrieval signal, but its raw
-        # score is not comparable to the 0.45 semantic threshold.
+        # BM25 is a separate lexical signal. A positive BM25
+        # score indicates a matching lexical result, not a
+        # semantic score of 0.45.
+        retrieval_sources = hit.get("retrieval_sources", [])
+
+        if "BM25" in retrieval_sources and hit.get("score", 0) > 0:
+            return True
 
     return False
+
 
 
 def build_prompt(
