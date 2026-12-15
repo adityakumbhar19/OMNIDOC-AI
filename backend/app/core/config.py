@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Centralized application settings loaded from the project-root .env."""
 
-    app_name: str = "OmniDoc AI API"
+    app_name: str = "DocInsight AI API"
     app_version: str = "0.1.0"
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
@@ -20,9 +20,9 @@ class Settings(BaseSettings):
 
     # Hosted answer generation
     model_provider: str = "hosted"
-    hosted_base_url: str = "https://api.openai.com/v1"
+    hosted_base_url: str = "https://api.openrouter.com/v1"
     hosted_api_key: str = ""
-    hosted_model: str = "gpt-4o-mini"
+    hosted_model: str = ""
     hosted_timeout_seconds: int = 60
     temperature: float = 0.0
     max_new_tokens: int = 2500
@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # the OpenAI implementation will be connected during RAG integration).
     embedding_provider: str = "openai"
     openai_api_key: str = ""
-    openai_embedding_model: str = "text-embedding-3-small"
+    openai_embedding_model: str = "opeanai/text-embedding-3-small"
     embedding_batch_size: int = 64
 
     # Existing RAG storage and retrieval settings
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = 86400
 
     # Authentication settings will be used in Milestone 2.
-    jwt_secret_key: str = "CHANGE_ME_BEFORE_RUNNING_AUTH"
+    jwt_secret_key: str = "RVH7dVHblMtTYj4ELp5DSh-gBKtkTkm_zQ4dutZXbDfWjhMtssQ_epGUzB5qR8_j"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 

@@ -8,7 +8,7 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description=(
-        "Backend API for OmniDoc AI. Authentication, document management, "
+        "Backend API for DocInsight AI. Authentication, document management, "
         "conversations, and RAG chat endpoints will be added in subsequent milestones."
     ),
     docs_url="/docs",
@@ -29,7 +29,7 @@ app.include_router(api_router, prefix=settings.api_v1_prefix)
 @app.get("/", tags=["Root"])
 def root() -> dict[str, str]:
     return {
-        "message": "Welcome to OmniDoc AI API",
+        "message": "Welcome to DocInsight AI API",
         "docs": "/docs",
         "health": f"{settings.api_v1_prefix}/health",
     }

@@ -14,9 +14,9 @@ def get_user_by_email(
         """
         SELECT
             id::text,
-            name,
+            full_name,
             email,
-            password_hash,
+            hashed_password,
             is_active,
             created_at
         FROM users
@@ -30,9 +30,9 @@ def get_user_by_email(
 
     return {
         "id": row[0],
-        "name": row[1],
+        "full_name": row[1],
         "email": row[2],
-        "password_hash": row[3],
+        "hashed_password": row[3],
         "is_active": row[4],
         "created_at": row[5],
     }
@@ -48,9 +48,9 @@ def get_user_by_id(
         """
         SELECT
             id::text,
-            name,
+            full_name,
             email,
-            password_hash,
+            hashed_password,
             is_active,
             created_at
         FROM users
@@ -64,9 +64,9 @@ def get_user_by_id(
 
     return {
         "id": row[0],
-        "name": row[1],
+        "full_name": row[1],
         "email": row[2],
-        "password_hash": row[3],
+        "hashed_password": row[3],
         "is_active": row[4],
         "created_at": row[5],
     }
@@ -74,9 +74,9 @@ def get_user_by_id(
 
 def create_user(
     connection: Connection,
-    name: str,
+    full_name: str,
     email: str,
-    password_hash: str,
+    hashed_password: str,
 ) -> dict:
     """Insert a new user and return the created user record."""
 
@@ -87,32 +87,32 @@ def create_user(
         """
         INSERT INTO users (
             id,
-            name,
+            full_name,
             email,
-            password_hash
+            hashed_password
         )
         VALUES (%s, %s, %s, %s)
         RETURNING
             id::text,
-            name,
+            full_name,
             email,
-            password_hash,
+            hashed_password,
             is_active,
             created_at
         """,
         (
             user_id,
-            name.strip(),
+            full_name.strip(),
             normalized_email,
-            password_hash,
+            hashed_password,
         ),
     ).fetchone()
 
     return {
         "id": row[0],
-        "name": row[1],
+        "full_name": row[1],
         "email": row[2],
-        "password_hash": row[3],
+        "hashed_password": row[3],
         "is_active": row[4],
         "created_at": row[5],
     }

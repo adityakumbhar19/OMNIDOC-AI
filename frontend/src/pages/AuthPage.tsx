@@ -20,7 +20,11 @@ export default function AuthPage({ register, onLogin }: { register: boolean; onL
       } else {
         const { access_token } = await auth.login(f.email, f.password);
         setToken(access_token, !!f.remember);
-        try { onLogin(await auth.me()); } catch (err) { setToken(""); throw err; }
+        try {
+          const me = await auth.me();
+          onLogin(me);
+          navigate("/", { replace: true });
+        } catch (err) { setToken(""); throw err; }
       }
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
@@ -30,7 +34,7 @@ export default function AuthPage({ register, onLogin }: { register: boolean; onL
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 animate-rise rounded-2xl border border-line bg-white p-6 shadow-sm">
-        <h1 className="text-2xl font-semibold">{register ? "Create your account" : "Sign in to OmniDoc AI"}</h1>
+        <h1 className="text-2xl font-semibold">{register ? "Create your account" : "Sign in to DocInsightAI"}</h1>
         {register && input("name", "Full name", "text", 2)}
         {input("email", "Email", "email")}
         {input("password", "Password", pw, register ? 8 : undefined)}

@@ -1,4 +1,4 @@
-export type User = { id: string; name: string; email: string; is_active: boolean; created_at: string };
+export type User = { id: string; full_name: string; email: string; is_active: boolean; created_at: string };
 export type Doc = { id: string; original_filename: string; content_type: string; file_size_bytes: number; sha256: string; status: string; created_at: string };
 export type Conversation = { id: string; title: string; created_at: string; updated_at: string };
 export type Source = { document_id: string | null; source: string | null; page: number | null };

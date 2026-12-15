@@ -91,7 +91,7 @@ def add_message(
 
     row = connection.execute(
         """
-        INSERT INTO messages (
+        INSERT INTO conversation_messages (
             id, conversation_id, user_id, role, content, sources
         )
         VALUES (%s, %s, %s, %s, %s, %s)
@@ -141,7 +141,7 @@ def list_messages(
         """
         SELECT
             id, conversation_id, role, content, sources, created_at
-        FROM messages
+        FROM conversation_messages
         WHERE conversation_id = %s AND user_id = %s
         ORDER BY created_at ASC, id ASC
         """,

@@ -8,18 +8,22 @@ from app.core.config import settings
 
 @lru_cache(maxsize=1)
 def get_openai_client() -> OpenAI:
-    """Create and reuse the OpenAI client."""
+    """Create and reuse an OpenRouter-compatible client."""
 
     if not settings.openai_api_key:
         raise RuntimeError(
-            "OPENAI_API_KEY is missing from the root .env file."
+            "Embedding API key is missing. "
+            "Configure OPENAI_API_KEY in the backend .env file."
         )
 
-    return OpenAI(api_key=settings.openai_api_key)
+    return OpenAI(
+        api_key=settings.openai_api_key,
+        base_url="https://openrouter.ai/api/v1",
+    )
 
 
 class OpenAIEmbeddingService:
-    """Generate document and query embeddings using OpenAI."""
+    """Generate embeddings through OpenRouter."""
 
     def __init__(self) -> None:
         if settings.embedding_provider != "openai":
@@ -33,6 +37,7 @@ class OpenAIEmbeddingService:
 
         self.model = settings.openai_embedding_model
         self.batch_size = settings.embedding_batch_size
+        self.dimensions = 1536
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Generate embeddings for multiple document chunks."""
@@ -49,6 +54,7 @@ class OpenAIEmbeddingService:
             response = client.embeddings.create(
                 model=self.model,
                 input=batch,
+                dimensions=self.dimensions,
             )
 
             ordered_data = sorted(
@@ -56,9 +62,23 @@ class OpenAIEmbeddingService:
                 key=lambda item: item.index,
             )
 
-            all_embeddings.extend(
+            batch_embeddings = [
                 item.embedding for item in ordered_data
-            )
+            ]
+
+            if len(batch_embeddings) != len(batch):
+                raise RuntimeError(
+                    "Embedding response count does not match input count."
+                )
+
+            for embedding in batch_embeddings:
+                if len(embedding) != self.dimensions:
+                    raise RuntimeError(
+                        f"Expected {self.dimensions} embedding dimensions, "
+                        f"received {len(embedding)}."
+                    )
+
+            all_embeddings.extend(batch_embeddings)
 
         return all_embeddings
 

@@ -54,6 +54,8 @@ class OpenAICompatibleProvider(ModelProvider):
                 "Authorization": f"Bearer {settings.hosted_api_key}",
                 "Content-Type": "application/json",
                 "Accept": "text/event-stream",
+                "HTTP-Referer": "http://localhost:5173",
+                "X-Title": "DocInsight AI",
             },
             method="POST",
         )

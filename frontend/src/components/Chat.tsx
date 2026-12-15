@@ -15,8 +15,8 @@ export default function Chat({ id, onUpload }: { id?: string; onUpload: () => vo
   const navigate = useNavigate(), qc = useQueryClient();
   const history = useQuery({ queryKey: ["conversation", id], queryFn: () => conversations.get(id!), enabled: !!id && pending?.id !== id, retry: false });
   const live = pending && pending.id === (id ?? "") ? pending : null;
-  useEffect(() => end.current?.scrollIntoView(), [history.data, pending?.a]);
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => { end.current?.scrollIntoView(); }, [history.data, pending?.a]);
+  useEffect(() => () => { abort.current?.abort(); }, []);
   async function send(q: string) {
     if (!q.trim() || busy) return;
     setBusy(true); setText("");

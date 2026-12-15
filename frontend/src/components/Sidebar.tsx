@@ -45,7 +45,7 @@ export default function Sidebar({ user, onLogout, open, close, collapsed, toggle
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5 px-1">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand"><FileSearch size={17} /></span>
-          <strong className={`text-[15px] font-semibold tracking-tight ${hide}`}>OmniDoc AI</strong>
+          <strong className={`text-[15px] font-semibold tracking-tight ${hide}`}>DocInsightAI</strong>
         </div>
         <button className={`${row} hidden lg:flex ${collapsed ? "!absolute !left-[14px] !top-[60px] !p-1.5" : "!p-1.5"}`} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggle}><PanelLeft size={18} /></button>
       </div>
@@ -65,8 +65,8 @@ export default function Sidebar({ user, onLogout, open, close, collapsed, toggle
           </div>))}
       </nav>
       <div className="mt-2 flex items-center gap-2.5 border-t border-white/10 pt-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-navy-800 text-xs font-semibold" aria-hidden>{initials(user.name)}</span>
-        <div className={`min-w-0 flex-1 ${hide}`}><p className="truncate text-sm font-medium">{user.name}</p><p className="truncate text-xs text-slate-400">{user.email}</p></div>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-navy-800 text-xs font-semibold" aria-hidden>{initials(user.full_name)}</span>
+        <div className={`min-w-0 flex-1 ${hide}`}><p className="truncate text-sm font-medium">{user.full_name}</p><p className="truncate text-xs text-slate-400">{user.email}</p></div>
         <button className={`${row} !p-2 ${hide}`} onClick={onLogout} aria-label="Log out"><LogOut size={17} /></button>
       </div>
       {collapsed && <button className={`${row} mt-2 hidden justify-center lg:flex`} onClick={onLogout} aria-label="Log out"><LogOut size={17} /></button>}

@@ -1,3 +1,4 @@
+
 from uuid import UUID
 
 from psycopg import Connection
@@ -17,18 +18,19 @@ def create_document(
         INSERT INTO documents (
             id,
             user_id,
+            filename,
             original_filename,
-            storage_key,
+            storage_path,
             content_type,
-            file_size_bytes,
+            file_size,
             sha256
         )
-        VALUES (%s, %s, %s, %s, 'application/pdf', %s, %s)
+        VALUES (%s, %s, %s, %s, %s, 'application/pdf', %s, %s)
         RETURNING
             id,
             original_filename,
             content_type,
-            file_size_bytes,
+            file_size,
             sha256,
             status,
             created_at
@@ -36,6 +38,7 @@ def create_document(
         (
             document_id,
             user_id,
+            original_filename,
             original_filename,
             storage_key,
             file_size_bytes,
@@ -57,11 +60,11 @@ def get_document(
             id,
             original_filename,
             content_type,
-            file_size_bytes,
+            file_size,
             sha256,
             status,
             created_at,
-            storage_key
+            storage_path
         FROM documents
         WHERE id = %s AND user_id = %s
         """,
@@ -87,7 +90,7 @@ def list_documents(
             id,
             original_filename,
             content_type,
-            file_size_bytes,
+            file_size,
             sha256,
             status,
             created_at
@@ -110,7 +113,7 @@ def delete_document(
         """
         DELETE FROM documents
         WHERE id = %s AND user_id = %s
-        RETURNING storage_key
+        RETURNING storage_path
         """,
         (document_id, user_id),
     ).fetchone()
@@ -129,13 +132,13 @@ def _document_to_dict(row) -> dict:
         "created_at": row[6],
     }
 
+
 def update_document_status(
     connection: Connection,
     document_id: UUID,
     user_id: UUID,
     new_status: str,
 ) -> bool:
-    """Update the status of a document owned by the specified user."""
 
     allowed_statuses = {
         "uploaded",

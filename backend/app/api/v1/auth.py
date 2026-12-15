@@ -55,9 +55,9 @@ def register(
     try:
         user = create_user(
             connection=connection,
-            name=payload.name,
+            full_name=payload.full_name,
             email=str(payload.email),
-            password_hash=password_hash,
+            hashed_password=password_hash,
         )
 
     except psycopg.errors.UniqueViolation:
@@ -86,7 +86,7 @@ def login(
 
     if user is None or not verify_password(
         form_data.password,
-        user["password_hash"],
+        user["hashed_password"],
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -5,11 +5,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class UserRegister(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
+    full_name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
-    @field_validator("name")
+    @field_validator("full_name")
     @classmethod
     def validate_name(cls, value: str) -> str:
         value = value.strip()
@@ -22,7 +22,7 @@ class UserRegister(BaseModel):
 
 class UserPublic(BaseModel):
     id: UUID
-    name: str
+    full_name: str
     email: EmailStr
     is_active: bool
     created_at: datetime
