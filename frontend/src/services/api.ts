@@ -40,7 +40,9 @@ export async function streamAnswer(body: ChatRequest, signal: AbortSignal, h: Ha
   let buffer = "";
   for (;;) {
     const { value, done } = await reader.read();
-    if (done) throw new Error("The answer was interrupted.");
+    if (done) {
+      throw new Error("The answer stream ended unexpectedly.");
+    }
     buffer = (buffer + value).replace(/\r\n/g, "\n");
     const blocks = buffer.split("\n\n");
     buffer = blocks.pop()!;

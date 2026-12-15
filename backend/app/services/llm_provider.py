@@ -82,6 +82,19 @@ class OpenAICompatibleProvider(ModelProvider):
 
                     try:
                         event = json.loads(data)
+                        # OpenAI-compatible providers can send errors inside SSE events.
+                        if event.get("error"):
+                            error = event["error"]
+
+                            if isinstance(error, dict):
+                                message = error.get("message", "Unknown provider error.")
+                            else:
+                                message = str(error)
+
+                            raise RuntimeError(
+                                f"OpenRouter streaming error: {message}"
+                            )
+
                         choices = event.get("choices", [])
 
                         if not choices:

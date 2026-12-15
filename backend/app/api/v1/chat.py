@@ -133,7 +133,26 @@ def stream_chat(
                         {"content": piece},
                     )
 
+            #answer = "".join(answer_parts).strip()
             answer = "".join(answer_parts).strip()
+
+            if not answer:
+                logger.error(
+                    "LLM completed without generating content. "
+                    "Conversation ID: %s",
+                    conversation_id,
+                )
+
+                yield _sse(
+                    "error",
+                    {
+                        "detail": (
+                            "The AI model returned an empty response. "
+                            "Please try again."
+                        )
+                    },
+                )
+                return
 
             with psycopg.connect(
                 settings.database_url,
@@ -144,7 +163,7 @@ def stream_chat(
                     conversation_id=conversation_id,
                     user_id=user_id,
                     role="assistant",
-                    content=answer or "No answer was generated.",
+                    content=answer,
                     sources=prepared["sources"],
                 )
                 save_connection.commit()
@@ -156,6 +175,28 @@ def stream_chat(
                     "conversation_id": str(conversation_id),
                 },
             )
+
+            # with psycopg.connect(
+            #     settings.database_url,
+            #     connect_timeout=5,
+            # ) as save_connection:
+            #     saved_message = add_message(
+            #         connection=save_connection,
+            #         conversation_id=conversation_id,
+            #         user_id=user_id,
+            #         role="assistant",
+            #         content=answer or "No answer was generated.",
+            #         sources=prepared["sources"],
+            #     )
+            #     save_connection.commit()
+
+            # yield _sse(
+            #     "done",
+            #     {
+            #         "message_id": saved_message["id"],
+            #         "conversation_id": str(conversation_id),
+            #     },
+            # )
 
         except Exception:
             logger.exception("Streaming answer failed.")
