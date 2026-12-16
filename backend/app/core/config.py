@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # the OpenAI implementation will be connected during RAG integration).
     embedding_provider: str = "openai"
     openai_api_key: str = ""
-    openai_embedding_model: str = "opeanai/text-embedding-3-small"
+    openai_embedding_model: str = "openai/text-embedding-3-small"
     embedding_batch_size: int = 64
 
     # Existing RAG storage and retrieval settings
@@ -51,11 +51,15 @@ class Settings(BaseSettings):
     redis_url: str = ""
     cache_enabled: bool = True
     cache_ttl_seconds: int = 86400
-
+    # LlamaParse
+    llama_cloud_api_key: str = ""
+    llamaparse_tier: str = "agentic"
     # Authentication settings will be used in Milestone 2.
     jwt_secret_key: str = "RVH7dVHblMtTYj4ELp5DSh-gBKtkTkm_zQ4dutZXbDfWjhMtssQ_epGUzB5qR8_j"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
+    # Vision model for document image understanding
+    vision_model: str = ""
 
     max_upload_size_mb: int = 25
     max_chats_loaded: int = 50

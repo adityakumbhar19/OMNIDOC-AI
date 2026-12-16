@@ -1,4 +1,3 @@
-
 """Conversation management and streaming RAG chat endpoints."""
 
 from __future__ import annotations
@@ -132,9 +131,10 @@ def stream_chat(
                         "token",
                         {"content": piece},
                     )
-
-            #answer = "".join(answer_parts).strip()
+            # print(answer_parts)
+            #answer = "".join(answer_parts).strip() 
             answer = "".join(answer_parts).strip()
+            # print("Returned by LLM ", answer)
 
             if not answer:
                 logger.error(
