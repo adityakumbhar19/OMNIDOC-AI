@@ -34,7 +34,7 @@ data/
 .cache/
 .huggingface/
 models/
-
+scripts/
 # Application runtime output and logs
 *.log
 logs/
